@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mood QR — How are you feeling?</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#ffffff; --accent:#5b8def; --text:#222;
+    --gap:14px; --radius:14px;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#eef3ff, #f6f7fb);}
+  .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .card{width:100%;max-width:720px;background:var(--card);border-radius:18px;padding:20px;box-shadow:0 6px 24px rgba(18,38,88,0.08);}
+  h1{font-size:20px;margin:0 0 12px;color:var(--text);}
+  p.lead{margin:0 0 12px;color:#555;font-size:14px;}
+  .moods{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px;}
+  .mood-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;border-radius:12px;border:1px solid #eee;background:linear-gradient(180deg,#fff,#fbfdff);font-size:14px;cursor:pointer;gap:8px;box-shadow:0 1px 0 rgba(16,24,40,0.03);}
+  .mood-emoji{font-size:26px;line-height:1;}
+  .hidden{display:none;}
+  .result{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;}
+  #moodImage{width:100%;max-height:360px;object-fit:cover;border-radius:12px;}
+  blockquote{margin:0;padding:10px 14px;border-left:4px solid #eee;font-weight:600;font-size:18px;color:var(--text);background:linear-gradient(90deg, rgba(0,0,0,0.02), transparent);border-radius:8px;}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;}
+  .btn{padding:10px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:600;}
+  .btn-primary{background:var(--accent);color:white;}
+  .btn-ghost{background:#f4f6fb;color:#333;border:1px solid #e6e9f6;}
+  footer{margin-top:14px;font-size:12px;color:#666;text-align:center;}
+  .help{font-size:13px;color:#a33;margin-top:8px;}
+  @media (max-width:520px){ .moods{grid-template-columns:repeat(2,1fr);} h1{font-size:18px;} blockquote{font-size:16px;} }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" role="main" aria-live="polite">
+      <div id="screen-question">
+        <h1>How are you feeling right now?</h1>
+        <p class="lead">Tap a mood and we'll share a quote and an image to help you feel a little better.</p>
+        <div class="moods" id="moodList">
+          <button class="mood-btn" data-mood="happy"><div class="mood-emoji">😊</div><div>Happy</div></button>
+          <button class="mood-btn" data-mood="sad"><div class="mood-emoji">😢</div><div>Sad</div></button>
+          <button class="mood-btn" data-mood="anxious"><div class="mood-emoji">😟</div><div>Anxious</div></button>
+          <button class="mood-btn" data-mood="angry"><div class="mood-emoji">😡</div><div>Angry</div></button>
+          <button class="mood-btn" data-mood="tired"><div class="mood-emoji">😴</div><div>Tired</div></button>
+          <button class="mood-btn" data-mood="neutral"><div class="mood-emoji">😐</div><div>Okay</div></button>
+        </div>
+        <footer>Note: This is anonymous and for small mood boosts only. If you or someone is in immediate danger, contact local emergency services.</footer>
+      </div>
+
+      <div id="screen-result" class="hidden">
+        <button id="backBtn" class="btn btn-ghost" aria-label="Go back">← Back</button>
+        <div class="result">
+          <img id="moodImage" alt="Supportive image" />
+          <blockquote id="quoteText">Loading...</blockquote>
+          <div class="actions">
+            <button id="againBtn" class="btn btn-primary">Try another</button>
+            <button id="shareBtn" class="btn btn-ghost">Share</button>
+          </div>
+          <div id="supportNote" class="help hidden"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ======== configuration: moods -> quotes & image keywords ======== */
+const DB = {
+  happy: {
+    quotes: [
+      "Keep smiling — the world needs your light.",
+      "Small joys create a bright week — savor one now.",
+      "Your laughter is contagious. Let it out!"
+    ],
+    image: "sunrise,smile,joy,playful"
+  },
+  sad: {
+    quotes: [
+      "This feeling is valid — and it will change with time.",
+      "Breathe. Small steps forward are still progress.",
+      "You're allowed to be sad. Treat yourself gently."
+    ],
+    image: "rain,calm,cozy,soft-lights"
+  },
+  anxious: {
+    quotes: [
+      "One breath at a time — you've handled hard things before.",
+      "Focus on what you can control right now — one small thing.",
+      "It's OK to pause. Let your breath find its rhythm."
+    ],
+    image: "calm,water,slow,peaceful"
+  },
+  angry: {
+    quotes: [
+      "Feel it, name it, then let it pass — anger is energy.",
+      "A short walk, or a deep breath — give your mind space.",
+      "Redirect that energy: a small action can reset the day."
+    ],
+    image: "storm,cliffs,earth,strength"
+  },
+  tired: {
+    quotes: [
+      "Rest is productive. Your body is asking for care.",
+      "A short break can give you a fresh start.",
+      "You're doing enough. Pause and recharge."
+    ],
+    image: "cozy,blanket,tea,soft-light"
+  },
+  neutral: {
+    quotes: [
+      "A steady day is progress too — keep going.",
+      "Small moments can surprise you — stay open.",
+      "Quiet days build the strength for big ones."
+    ],
+    image: "minimal,landscape,still,calm"
+  }
+};
+
+/* ======== helpers ======== */
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const $ = sel => document.querySelector(sel);
+
+/* ======== UI logic ======== */
+const moodButtons = document.querySelectorAll('.mood-btn');
+moodButtons.forEach(b=>{
+  b.addEventListener('click', ()=> {
+    const mood = b.dataset.mood;
+    showResult(mood);
+  });
+});
+
+function showResult(mood){
+  const cfg = DB[mood] || DB['neutral'];
+  const q = pick(cfg.quotes);
+  $('#quoteText').textContent = q;
+
+  // Unsplash "random by keyword" - quick solution for background images
+  // add random signature to force a new image sometimes
+  const img = $('#moodImage');
+  img.alt = mood + " supportive image";
+  img.src = `https://source.unsplash.com/800x600/?${encodeURIComponent(cfg.image)}&sig=${Math.floor(Math.random()*10000)}`;
+
+  // support note for low moods / severe distress
+  const supportNote = $('#supportNote');
+  if (mood === 'sad' || mood === 'anxious') {
+    supportNote.classList.remove('hidden');
+    supportNote.innerHTML = "If you're feeling overwhelmed or unsafe, please contact a trusted person or local health services. This tool is not a substitute for professional help.";
+  } else {
+    supportNote.classList.add('hidden');
+    supportNote.textContent = "";
+  }
+
+  // show result, hide question
+  $('#screen-question').classList.add('hidden');
+  $('#screen-result').classList.remove('hidden');
+
+  // share link setup
+  const shareBtn = $('#shareBtn');
+  shareBtn.onclick = () => {
+    const text = `${q} — found via Mood QR`;
+    const url = location.href;
+    if (navigator.share) {
+      navigator.share({title:"Mood boost", text, url}).catch(()=>{});
+    } else {
+      // fallback: open twitter share
+      const tw = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+      window.open(tw, '_blank');
+    }
+  };
+}
+
+$('#backBtn').addEventListener('click', ()=>{
+  $('#screen-result').classList.add('hidden');
+  $('#screen-question').classList.remove('hidden');
+});
+
+$('#againBtn').addEventListener('click', ()=>{
+  // pretend user picked same mood again -> just reshuffle image+quote
+  // find the mood used by looking at image alt
+  const alt = $('#moodImage').alt || 'neutral';
+  const mood = alt.split(' ')[0] || 'neutral';
+  showResult(mood);
+});
+
+/* Optional: keyboard accessibility (enter on focused mood) */
+moodButtons.forEach(b => b.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); }
+}));
+</script>
+</body>
+</html>
